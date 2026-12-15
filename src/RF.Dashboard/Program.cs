@@ -28,14 +28,18 @@ sealed class Dashboard : Form
     bool busy;
     public Dashboard()
     {
-        Text = "RF Assistant | Target Analyzer v0.3"; Width=1450; Height=740; MinimumSize=new Size(850,500);
+        Text = "RF Assistant | Target Analyzer v0.4"; Width=1450; Height=740; MinimumSize=new Size(850,500);
         BackColor=bg; ForeColor=Color.White; Font=new Font("Segoe UI",10);
         var layout=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=4, Padding=new Padding(18) };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,65));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,65));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent,35));
-        Controls.Add(layout);
+        var tabs=new TabControl{Dock=DockStyle.Fill};
+        var monitor=new TabPage("Clients"){BackColor=bg};
+        var diagnostics=new TabPage("Diagnostics"){BackColor=bg};
+        tabs.TabPages.Add(monitor);tabs.TabPages.Add(diagnostics);Controls.Add(tabs);
+        monitor.Controls.Add(layout);diagnostics.Controls.Add(new ExperimentWizard(()=>previous.Values.ToArray()));
         layout.Controls.Add(new Label { Text="RF  /  ASSISTANT   •   LIVE TELEMETRY", Font=new Font("Segoe UI",22,FontStyle.Bold), ForeColor=accent, Dock=DockStyle.Fill },0,0);
         var bar=new FlowLayoutPanel { Dock=DockStyle.Fill, WrapContents=false, AutoScroll=true };
         profiles.Items.AddRange(new object[]{"RF_2232","RF_415"}); profiles.SelectedIndex=0;
