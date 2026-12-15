@@ -2,15 +2,17 @@ using System.Drawing;
 using System.Text.Json;
 using System.Windows.Forms;
 using System.IO;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 sealed class ExperimentWizard : UserControl
 {
     readonly string[][] plan = [
         ["None","None","None","None"],
-        ["A","A","B","None"],
-        ["B","A","A","None"],
+        ["A","A","A","None"],
+        ["B","B","B","None"],
         ["None","None","None","None"],
-        ["A","B","A","None"]
+        ["A","A","A","None"]
     ];
     readonly Func<Snapshot[]> clients;
     readonly DataGridView grid = new();
@@ -21,6 +23,15 @@ sealed class ExperimentWizard : UserControl
     readonly string folder=Path.Combine(Environment.CurrentDirectory,"logs","experiments");
     int[] ids=[];
     int step;
+    int window;
+    Form? guide;
+    readonly Button focus = new(){Text="Открыть текущее окно",AutoSize=true};
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd,int command);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out RECT rect);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] struct RECT {public int Left,Top,Right,Bottom;}
+    string Instruction(int i)=>plan[step][i] switch {"A"=>"Выбери местного монстра A. Запомни его для повторного выбора.","B"=>"Выбери другого местного монстра B.",_=>"Сними таргет. Не выбирай никого."};
     string? session;
     public ExperimentWizard(Func<Snapshot[]> clients)
     {
@@ -34,11 +45,13 @@ sealed class ExperimentWizard : UserControl
         Controls.Add(layout);
         title.Text="TARGET EXPERIMENT | Manual observations";title.Dock=DockStyle.Fill;title.Font=new Font("Segoe UI",18,FontStyle.Bold);title.ForeColor=Color.MediumAquamarine;layout.Controls.Add(title,0,0);
         var bar=new FlowLayoutPanel{Dock=DockStyle.Fill};
-        bar.Controls.Add(start);bar.Controls.Add(capture);bar.Controls.Add(open);layout.Controls.Add(bar,0,1);
+        bar.Controls.Add(start);bar.Controls.Add(focus);focus.Enabled=false;bar.Controls.Add(capture);bar.Controls.Add(open);layout.Controls.Add(bar,0,1);
         capture.Enabled=false;grid.Dock=DockStyle.Fill;grid.AllowUserToAddRows=false;grid.RowHeadersVisible=false;grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;grid.BackgroundColor=Color.FromArgb(28,38,54);grid.DefaultCellStyle.BackColor=BackColor;grid.DefaultCellStyle.ForeColor=ForeColor;
         foreach(var n in new[]{"Window","PID","Instruction","Observed target name","Observed target ID (if known)","Observed HP (optional)"})grid.Columns.Add(n,n);
         for(int i=0;i<3;i++)grid.Columns[i].ReadOnly=true;
-        layout.Controls.Add(grid,0,2);status.Dock=DockStyle.Fill;status.Text="Start with four clients in one area. A and B must be distinct visible entities.";layout.Controls.Add(status,0,3);
+        layout.Controls.Add(grid,0,2);status.Dock=DockStyle.Fill;status.Text="Четыре клиента могут быть в разных локациях. A и B выбираются отдельно в каждом окне.";
+        focus.Click+=(_,_)=>Run(OpenCurrent);
+        Disposed+=(_,_)=>guide?.Dispose();layout.Controls.Add(status,0,3);
         start.Click+=(_,_)=>Run(()=>Begin());capture.Click+=(_,_)=>Run(()=>Save());open.Click+=(_,_)=>Run(()=>{Directory.CreateDirectory(folder);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});});
     }
     void Run(Action action){try{action();}catch(Exception e){status.Text=e.Message;}}
@@ -47,12 +60,40 @@ sealed class ExperimentWizard : UserControl
         if(found.Length!=4)throw new InvalidOperationException("Exactly four monitored clients required.");
         ids=found.Select(x=>x.Pid).ToArray();step=0;
         Directory.CreateDirectory(folder);session=Path.Combine(folder,DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".jsonl");
-        start.Enabled=false;capture.Enabled=true;ShowStep();
+        start.Enabled=false;capture.Enabled=true;focus.Enabled=true;ShowStep();
     }
     void ShowStep(){
         grid.Rows.Clear();title.Text=$"TARGET EXPERIMENT | Step {step+1}/{plan.Length}";
         for(int i=0;i<4;i++)grid.Rows.Add(i+1,ids[i],plan[step][i],plan[step][i]=="None"?"None":"",null,null);
-        status.Text="Select the indicated targets manually, enter observed names and optional IDs, then save. Window 4 remains a control.";
+        window=0;OpenCurrent();
+    }
+    void OpenCurrent(){
+        if(session==null||step>=plan.Length)return;
+        using var p=Process.GetProcessById(ids[window]);p.Refresh();
+        var hwnd=p.MainWindowHandle;
+        if(hwnd==IntPtr.Zero)throw new InvalidOperationException("У клиента нет доступного окна: "+ids[window]);
+        guide?.Dispose();
+        ShowWindowAsync(hwnd,9);
+        SetForegroundWindow(hwnd);
+        bool activated=GetForegroundWindow()==hwnd;
+        var screen=Screen.FromHandle(hwnd).WorkingArea;
+        var g=new Form{Text=$"RF | Шаг {step+1}/{plan.Length} — окно {window+1}/4",TopMost=true,StartPosition=FormStartPosition.Manual,Size=new Size(470,245),FormBorderStyle=FormBorderStyle.FixedToolWindow,BackColor=BackColor,ForeColor=ForeColor,ShowInTaskbar=false};
+        g.Location=new Point(Math.Max(screen.Left,screen.Right-g.Width-12),screen.Top+12);
+        var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(12)};
+        var instruction=new Label{Text=Instruction(window)+(activated?"":"\nWindows не передала фокус: щёлкни игровое окно вручную."),AutoSize=false,Width=430,Height=65};
+        var name=new TextBox{Width=420,Text=Convert.ToString(grid.Rows[window].Cells[3].Value)??""};
+        var next=new Button{Text="Готово — следующее окно",AutoSize=true};
+        var refocus=new Button{Text="Вернуть фокус игре",AutoSize=true};
+        refocus.Click+=(_,_)=>{ShowWindowAsync(hwnd,9);SetForegroundWindow(hwnd);};
+        next.Click+=(_,_)=>Run(()=>{
+            if(string.IsNullOrWhiteSpace(name.Text)){instruction.Text="Введи имя выбранной цели (или None).";return;}
+            grid.Rows[window].Cells[3].Value=name.Text.Trim();
+            g.Close();guide=null;
+            if(window<3){window++;OpenCurrent();}else{Save();}
+        });
+        panel.Controls.Add(instruction);panel.Controls.Add(new Label{Text="Имя цели (None — нет цели)",AutoSize=true});panel.Controls.Add(name);panel.Controls.Add(next);panel.Controls.Add(refocus);g.Controls.Add(panel);
+        guide=g;g.Show();SetForegroundWindow(hwnd);
+        status.Text=$"Шаг {step+1}: окно {window+1}, PID {ids[window]}. "+Instruction(window);
     }
     void Save(){
         grid.EndEdit();
@@ -63,6 +104,6 @@ sealed class ExperimentWizard : UserControl
         File.AppendAllText(session!,JsonSerializer.Serialize(new{time=DateTimeOffset.Now,step=step+1,rows})+Environment.NewLine);
         step++;
         if(step<plan.Length){ShowStep();return;}
-        capture.Enabled=false;start.Enabled=true;title.Text="TARGET EXPERIMENT | Complete";status.Text="Saved: "+session+" | Observations only; no automatic target discovery.";
+        capture.Enabled=false;focus.Enabled=false;guide?.Dispose();guide=null;start.Enabled=true;title.Text="TARGET EXPERIMENT | Complete";status.Text="Saved: "+session+" | Observations only; no automatic target discovery.";
     }
 }
