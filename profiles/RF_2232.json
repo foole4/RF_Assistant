@@ -5,7 +5,9 @@
   "position": {
     "root": 32749284,
     "x": 1572,
-    "z": 1576
+    "z": 1576,
+    "status": "confirmed across restarts and four clients",
+    "valueType": "int32"
   },
   "stats": {
     "root": 805984,
@@ -15,15 +17,48 @@
     "mpMax": 5888,
     "mp": 5892,
     "spMax": 5904,
-    "sp": 5908
+    "sp": 5908,
+    "status": "confirmed across four clients",
+    "valueType": "int32"
   },
-  "target": {
+  "target": null,
+  "architecture": "x86",
+  "pointerType": "uint32",
+  "legacyTarget": {
     "root": 12513752,
     "hp": 512,
     "alive": 540,
     "state": 552,
     "id": 620,
     "name": 700,
-    "status": "experimental"
-  }
+    "status": "failed validation on 2.2.3.2: null in all four clients"
+  },
+  "entities": {
+    "status": "observed across restarts; active/liveness not verified",
+    "markerRva": 6574268,
+    "markerType": "uint32",
+    "id": 8,
+    "extraId": 12,
+    "name": 16,
+    "nameEncoding": "cp1251",
+    "nameMaxBytes": 48,
+    "x": 80,
+    "y": 84,
+    "z": 88,
+    "x2": 92,
+    "y2": 96,
+    "z2": 100,
+    "coordinateType": "float32",
+    "structureReadSize": 128
+  },
+  "unknown": [
+    "target",
+    "entity manager",
+    "player ID",
+    "level",
+    "currency",
+    "map ID",
+    "entity HP",
+    "entity liveness"
+  ]
 }
