@@ -9,7 +9,8 @@
     "mp": 1624,
     "sp": 1640,
     "currency": 1992,
-    "root": null
+    "root": null,
+    "status": "root unknown; offsets from old main.py"
   },
   "target": {
     "root": 12513752,
@@ -19,5 +20,6 @@
     "id": 620,
     "name": 700,
     "status": "experimental"
-  }
+  },
+  "status": "legacy source only; version attribution and offsets unverified"
 }
