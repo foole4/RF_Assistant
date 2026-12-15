@@ -1,0 +1,29 @@
+{
+  "version": "2.2.3.2",
+  "module": "RF_Online.bin",
+  "sha256": "3b2839c4a60c36e475bb53661422a9b27b68b9dc4a273d0502b4d46fee2cf7d8",
+  "position": {
+    "root": 32749284,
+    "x": 1572,
+    "z": 1576
+  },
+  "stats": {
+    "root": 805984,
+    "chain": 88,
+    "hpMax": 5872,
+    "hp": 5876,
+    "mpMax": 5888,
+    "mp": 5892,
+    "spMax": 5904,
+    "sp": 5908
+  },
+  "target": {
+    "root": 12513752,
+    "hp": 512,
+    "alive": 540,
+    "state": 552,
+    "id": 620,
+    "name": 700,
+    "status": "experimental"
+  }
+}
