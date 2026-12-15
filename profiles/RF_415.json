@@ -1,0 +1,23 @@
+{
+  "version": "4.15",
+  "module": "RF_Online.bin",
+  "sha256": null,
+  "position": null,
+  "stats": null,
+  "legacyStats": {
+    "hp": 1608,
+    "mp": 1624,
+    "sp": 1640,
+    "currency": 1992,
+    "root": null
+  },
+  "target": {
+    "root": 12513752,
+    "hp": 512,
+    "alive": 540,
+    "state": 552,
+    "id": 620,
+    "name": 700,
+    "status": "experimental"
+  }
+}
